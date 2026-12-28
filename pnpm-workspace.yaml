@@ -2,3 +2,8 @@ allowBuilds:
   core-js-pure: false
   esbuild: true
   workerd: true
+# Patched versions of build-time packages that `agents` pulls in; none of them
+# is part of the deployed Worker.
+overrides:
+  vite@>=8.3.0 <8.3.7: ^8.3.7
+  cross-spawn@>=7.0.0 <7.1.1: ^7.1.1
