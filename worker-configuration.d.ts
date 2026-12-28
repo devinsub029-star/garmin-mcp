@@ -4,7 +4,7 @@
 interface __BaseEnv_Env {
 	OAUTH_KV: KVNamespace;
 	GARMIN_REGION: "global";
-	TIMEZONE: "UTC";
+	TIMEZONE: "America/New_York";
 	INCLUDE_LOCATION: "false";
 	GARMIN_API_KEY: string;
 	ACCESS_AUD: string;

@@ -21,7 +21,7 @@
     // "global" (connect.garmin.com) or "cn" (connect.garmin.cn)
     "GARMIN_REGION": "global",
     // IANA time zone used to resolve "today" when a date is omitted
-    "TIMEZONE": "UTC",
+    "TIMEZONE": "America/New_York",
     // "true" lets GPS coordinates (often including home) reach the MCP client
     "INCLUDE_LOCATION": "false"
   },

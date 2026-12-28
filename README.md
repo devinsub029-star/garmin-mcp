@@ -142,7 +142,7 @@ Set in `wrangler.jsonc`, under `vars`. They are not secret.
 |---|---|---|
 | `GARMIN_REGION` | `global` | `global` uses `personal.connectapi.garmin.com`; `cn` uses the Garmin Connect China endpoint. |
 | `INCLUDE_LOCATION` | `false` | `true` lets GPS coordinates reach the MCP client. Activity start points often reveal the owner's home, so they are removed by default. Place names stay. |
-| `TIMEZONE` | `UTC` | IANA time zone used to resolve "today" when a tool gets no date. |
+| `TIMEZONE` | `America/New_York` | IANA time zone used to resolve "today" when a tool gets no date. |
 
 ### Bindings
 
