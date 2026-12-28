@@ -6,7 +6,7 @@ export default defineConfig({
     cloudflareTest({
       wrangler: { configPath: "./wrangler.jsonc" },
       miniflare: {
-        bindings: { GARMIN_API_KEY: "test-api-key", ACCESS_AUD: "local-dev" },
+        bindings: { GARMIN_API_KEY: "test-api-key", ACCESS_AUD: "local-dev", OWNER_EMAIL: "owner@example.com" },
       },
     }),
   ],

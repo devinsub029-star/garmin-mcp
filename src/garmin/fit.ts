@@ -5,6 +5,7 @@
  */
 import { Decoder, Stream } from "@garmin/fitsdk";
 import { unzipSync } from "fflate";
+import { isCoordinateKey, withoutLocation } from "./location";
 
 const SEMICIRCLES_TO_DEGREES = 180 / 2 ** 31;
 /** Gaps between records longer than this are pauses and don't count towards split times. */
@@ -16,6 +17,8 @@ export interface FitDecodeOptions {
   maxRecords: number;
   /** Length of the computed distance splits, in metres. */
   splitDistance: number;
+  /** Keep GPS coordinates. Off unless set. */
+  includeLocation?: boolean;
 }
 
 export interface DecodedFitFile {
@@ -68,7 +71,7 @@ export function decodeFit(fileName: string, data: Uint8Array, options: FitDecode
   const all = <T extends object>(list: T[] | undefined) => list?.map((message) => withDegrees(message as Message));
   const records = (all(messages.recordMesgs) ?? []) as Message[];
 
-  return {
+  const decoded: DecodedFitFile = {
     fileName,
     ...(errors.length > 0 && { errors: errors.map((error) => error.message) }),
     fileId: messages.fileIdMesgs?.[0],
@@ -82,8 +85,9 @@ export function decodeFit(fileName: string, data: Uint8Array, options: FitDecode
     devices: uniqueDevices(messages.deviceInfoMesgs ?? []),
     events: messages.eventMesgs?.filter((event) => event.event !== "timer" || event.eventType !== "start"),
     recordCount: records.length,
-    ...(options.includeRecords && { records: recordTable(downsample(records, options.maxRecords)) }),
+    ...(options.includeRecords && { records: recordTable(downsample(records, options.maxRecords), options.includeLocation) }),
   };
+  return options.includeLocation ? decoded : withoutLocation(decoded);
 }
 
 function isZip(bytes: Uint8Array): boolean {
@@ -126,11 +130,15 @@ const RECORD_COLUMNS: Array<[string, (record: Message, start: number) => unknown
   ["temperature", (record) => record.temperature],
 ];
 
-function recordTable(records: Message[]): RecordTable {
+function recordTable(records: Message[], includeLocation = false): RecordTable {
   const start = seconds(records[0]?.timestamp) ?? 0;
   const values = RECORD_COLUMNS.map(([, read]) => records.map((record) => read(record, start) ?? null));
-  // Keep only the columns this activity actually recorded.
-  const used = RECORD_COLUMNS.map((_, index) => index).filter((index) => values[index]!.some((value) => value !== null));
+  // Keep only the columns this activity actually recorded, and coordinates only when allowed.
+  const used = RECORD_COLUMNS.map((_, index) => index).filter(
+    (index) =>
+      (includeLocation || !isCoordinateKey(RECORD_COLUMNS[index]![0])) &&
+      values[index]!.some((value) => value !== null),
+  );
   return {
     columns: used.map((index) => RECORD_COLUMNS[index]![0]),
     rows: records.map((_, row) => used.map((index) => values[index]![row])),

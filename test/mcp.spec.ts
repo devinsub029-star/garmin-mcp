@@ -5,6 +5,7 @@ import { zipSync } from "fflate";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import worker from "../src";
 import { handleAuthorize } from "../src/auth/authorize";
+import { decodeFit } from "../src/garmin/fit";
 import { mockGarmin } from "./helpers";
 
 const BASE = "https://garmin-mcp.example.com";
@@ -127,6 +128,17 @@ describe("OAuth", () => {
     expect((await handleAuthorize(request, env, {} as ExecutionContext)).status).toBe(403);
     expect((await handleAuthorize(request, env, withAccess("another-app"))).status).toBe(403);
     expect((await handleAuthorize(request, { ...env, ACCESS_AUD: "" }, withAccess(""))).status).toBe(403);
+  });
+
+  it("lets only the owner's email reach the consent page", async () => {
+    const request = new Request(`${BASE}/authorize?client_id=x`);
+    const signedInAs = (identity: object | undefined) =>
+      ({ access: { aud: env.ACCESS_AUD, getIdentity: async () => identity } }) as unknown as ExecutionContext;
+
+    expect((await handleAuthorize(request, env, signedInAs({ email: "someone@example.com" }))).status).toBe(403);
+    expect((await handleAuthorize(request, env, signedInAs({}))).status).toBe(403);
+    expect((await handleAuthorize(request, env, signedInAs(undefined))).status).toBe(403);
+    expect((await handleAuthorize(request, { ...env, OWNER_EMAIL: "" }, signedInAs({ email: "" }))).status).toBe(403);
   });
 });
 
@@ -381,11 +393,26 @@ describe("activity files", () => {
       { split: 2, distanceMeters: 797, seconds: 266, pacePerKm: "5:33", avgHeartRate: 140 },
     ]);
     const { columns, rows } = decoded.records;
-    expect(columns).toEqual(["elapsedSeconds", "distance", "heartRate", "lat", "lon"]);
+    expect(columns).toEqual(["elapsedSeconds", "distance", "heartRate"]);
     expect(rows).toHaveLength(50);
     expect(rows.at(-1)[0]).toBe(599);
-    expect(rows[0][columns.indexOf("lat")]).toBeCloseTo(48.8584, 4);
-    expect(rows[0][columns.indexOf("lon")]).toBeCloseTo(2.2945, 4);
+  });
+
+  it("decodes coordinates only when location is allowed", () => {
+    const options = { includeRecords: true, maxRecords: 50, splitDistance: 1000 };
+    expect(decodeFit("a.fit", fitActivity(), options).records!.columns).not.toContain("lat");
+
+    const { columns, rows } = decodeFit("a.fit", fitActivity(), { ...options, includeLocation: true }).records!;
+    expect(rows[0]![columns.indexOf("lat")]).toBeCloseTo(48.8584, 4);
+    expect(rows[0]![columns.indexOf("lon")]).toBeCloseTo(2.2945, 4);
+  });
+
+  it("removes coordinates from activity details", async () => {
+    garmin = mockGarmin(() =>
+      Response.json({ activityId: 123, locationName: "Paris", summaryDTO: { distance: 5, startLatitude: 48.8, startLongitude: 2.2 } }),
+    );
+    const result = await callTool("garmin_get_activity", { activityId: 123 });
+    expect(JSON.parse(result.content.at(-1)!.text)).toEqual({ activityId: 123, locationName: "Paris", summaryDTO: { distance: 5 } });
   });
 
   it("explains archives without FIT data", async () => {

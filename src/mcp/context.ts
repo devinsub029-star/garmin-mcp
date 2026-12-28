@@ -9,6 +9,8 @@ export interface ToolContext {
   garmin: GarminClient;
   /** Today's date in the user's time zone. */
   today: string;
+  /** Whether GPS coordinates may appear in results. */
+  includeLocation: boolean;
 }
 
 /** Every Garmin tool only reads the user's own data from an external service. */

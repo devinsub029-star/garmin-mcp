@@ -10,7 +10,9 @@
   // version are off, so the only OAuth issuer is the production origin.
   "workers_dev": true,
   "preview_urls": false,
-  "observability": { "enabled": true },
+  // Off so request URLs and errors are not kept in logs. `pnpm wrangler tail`
+  // still shows them live.
+  "observability": { "enabled": false },
   // OAuth clients, grants and tokens, plus the cached Garmin bearer token.
   // Without an id, the first `wrangler deploy` provisions the namespace
   // ("garmin-mcp-oauth-kv") and later deploys keep using it.
@@ -19,15 +21,17 @@
     // "global" (connect.garmin.com) or "cn" (connect.garmin.cn)
     "GARMIN_REGION": "global",
     // IANA time zone used to resolve "today" when a date is omitted
-    "TIMEZONE": "Europe/Madrid"
+    "TIMEZONE": "UTC",
+    // "true" lets GPS coordinates (often including home) reach the MCP client
+    "INCLUDE_LOCATION": "false"
   },
   // ACCESS_AUD: audience tag of the Cloudflare Access application that
-  // protects /authorize.
+  // protects /authorize. OWNER_EMAIL: the only email allowed to approve clients.
   "secrets": {
-    "required": ["GARMIN_API_KEY", "ACCESS_AUD"]
+    "required": ["GARMIN_API_KEY", "ACCESS_AUD", "OWNER_EMAIL"]
   },
   // `wrangler dev` simulates Access with this identity; set ACCESS_AUD to the
-  // same aud in .env.
+  // same aud and OWNER_EMAIL to the same email in .env.
   "access": {
     "dev": { "aud": "local-dev", "identity": { "email": "owner@example.com" } }
   }

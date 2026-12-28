@@ -2,8 +2,8 @@
  * The OAuth authorization page. This server has exactly one user, the owner.
  * Cloudflare Access protects /authorize and signs them in before the page is
  * served; the Worker fails closed unless the request carries an Access
- * identity for this application. The consent helpers keep the form
- * unforgeable and unframeable; see
+ * identity for this application whose email is OWNER_EMAIL. The consent
+ * helpers keep the form unforgeable and unframeable; see
  * node_modules/@cloudflare/workers-oauth-provider/docs/consent-page.md.
  */
 import { AuthorizationError, CimdFetchError, type ConsentDescription } from "@cloudflare/workers-oauth-provider";
@@ -17,8 +17,12 @@ export async function handleAuthorize(request: Request, env: Env, ctx: Execution
   if (!env.ACCESS_AUD || ctx.access?.aud !== env.ACCESS_AUD) {
     return page("Access required", "Sign in through Cloudflare Access to authorize clients.", 403);
   }
+  // Second lock: even if the Access policy lets someone else in, only the owner
+  // may approve clients.
+  const email = await ownerEmail(env, ctx.access);
+  if (!email) return page("Not allowed", "This account cannot authorize clients.", 403);
   try {
-    return request.method === "POST" ? await submit(request, env) : await show(request, env, ctx.access);
+    return request.method === "POST" ? await submit(request, env) : await show(request, env, email);
   } catch (error) {
     if (error instanceof AuthorizationError && error.redirectTo) return Response.redirect(error.redirectTo, 302);
     if (error instanceof AuthorizationError) return page("Cannot authorize", escape(error.description), 400);
@@ -27,13 +31,19 @@ export async function handleAuthorize(request: Request, env: Env, ctx: Execution
   }
 }
 
-async function show(request: Request, env: Env, access: CloudflareAccessContext): Promise<Response> {
+/** The signed-in email when it is OWNER_EMAIL; undefined otherwise, or when either is missing. */
+async function ownerEmail(env: Env, access: CloudflareAccessContext): Promise<string | undefined> {
+  const owner = env.OWNER_EMAIL?.trim().toLowerCase();
+  const identity = await access.getIdentity();
+  const email = typeof identity?.email === "string" ? identity.email : undefined;
+  return owner && email?.trim().toLowerCase() === owner ? email : undefined;
+}
+
+async function show(request: Request, env: Env, email: string): Promise<Response> {
   const oauth = env.OAUTH_PROVIDER;
   const authRequest = await oauth.parseAuthRequest(request);
   const details = await oauth.describeConsent(authRequest);
   const consent = await oauth.beginConsent(authRequest);
-  const identity = await access.getIdentity();
-  const email = typeof identity?.email === "string" ? identity.email : undefined;
   consent.headers.set("Content-Type", "text/html; charset=utf-8");
   return new Response(consentPage(details, consent.handle, email), { headers: consent.headers });
 }
@@ -60,7 +70,7 @@ async function submit(request: Request, env: Env): Promise<Response> {
   return new Response(null, { status: 302, headers: approved.headers });
 }
 
-function consentPage(details: ConsentDescription, handle: string, email: string | undefined): string {
+function consentPage(details: ConsentDescription, handle: string, email: string): string {
   const name = escape(details.clientName);
   const origin = details.clientDomain
     ? `Published by <strong>${escape(details.clientDomain)}</strong>.`
@@ -68,7 +78,7 @@ function consentPage(details: ConsentDescription, handle: string, email: string 
   const loopback = details.redirectIsLoopback
     ? "<p class=warn>Access will be sent to an application on this computer. Continue only if you just started connecting from it.</p>"
     : "";
-  const signedIn = email ? `<p class=muted>Signed in as ${escape(email)}.</p>` : "";
+  const signedIn = `<p class=muted>Signed in as ${escape(email)}.</p>`;
   return html(
     `Authorize ${name}`,
     `<h1>Give ${name} access?</h1>

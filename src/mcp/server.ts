@@ -11,7 +11,7 @@ import { registerSleepTools } from "./tools/sleep";
 
 export const SERVER_INFO = { name: "garmin-mcp", title: "Garmin Connect", version: "0.2.0" } as const;
 
-function instructions(date: string, timeZone: string): string {
+function instructions(date: string, timeZone: string, includeLocation: boolean): string {
   const weekday = new Date(`${date}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", timeZone: "UTC" });
   return `Read-only access to the user's own Garmin Connect data through Garmin's official Personal API.
 
@@ -22,16 +22,19 @@ Choosing tools:
 - Trends: garmin_get_daily_summaries, garmin_get_sleep_history, garmin_get_hrv_history, garmin_get_steps, garmin_get_stress, garmin_get_body_battery, garmin_get_vo2_max. Long ranges are split into the windows Garmin allows automatically. For months or a year, use period=week or period=month on the daily and sleep summaries, garmin_get_weigh_ins and garmin_get_vo2_max, and groupBy on garmin_search_activities for distance or time totals; don't add up rows yourself.
 - Training: garmin_search_activities to find activities, garmin_get_activity for the summary and splits, garmin_get_activity_fit for laps and the second-by-second timeline.
 
-Units are metric unless noted: distance in metres, duration in seconds, speed in m/s, weight in kilograms. Timestamps are ISO 8601: fields ending in GMT are UTC; fields ending in Local are wall-clock time in the watch's time zone at that moment, which changes when the user travels. Bulky sample arrays are left out unless a tool's includeSamples/includeReadings/includeRecords option is set. The Personal API is read-only and has no training readiness, training status, race predictions, devices, gear, courses or workout uploads; say so rather than estimating them.`;
+Units are metric unless noted: distance in metres, duration in seconds, speed in m/s, weight in kilograms. Timestamps are ISO 8601: fields ending in GMT are UTC; fields ending in Local are wall-clock time in the watch's time zone at that moment, which changes when the user travels. Bulky sample arrays are left out unless a tool's includeSamples/includeReadings/includeRecords option is set. The Personal API is read-only and has no training readiness, training status, race predictions, devices, gear, courses or workout uploads; say so rather than estimating them.${includeLocation ? "" : " GPS coordinates are removed on purpose by the owner's privacy setting; do not try to work them out."}`;
 }
 
 /** Build a fresh server per request (the handler is stateless). */
 export function createServer(env: Env): McpServer {
   const timeZone = env.TIMEZONE || "UTC";
+  // String(): the generated type is the literal set in wrangler.jsonc.
+  const includeLocation = String(env.INCLUDE_LOCATION) === "true";
   const ctx: ToolContext = {
-    server: new McpServer(SERVER_INFO, { instructions: instructions(today(timeZone), timeZone) }),
-    garmin: new GarminClient({ apiKey: env.GARMIN_API_KEY, region: env.GARMIN_REGION, kv: env.OAUTH_KV }),
+    server: new McpServer(SERVER_INFO, { instructions: instructions(today(timeZone), timeZone, includeLocation) }),
+    garmin: new GarminClient({ apiKey: env.GARMIN_API_KEY, region: env.GARMIN_REGION, kv: env.OAUTH_KV, includeLocation }),
     today: today(timeZone),
+    includeLocation,
   };
 
   registerDailyTools(ctx);

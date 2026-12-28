@@ -67,7 +67,7 @@ function summarizeActivity(activity: Activity): Activity {
 
 const activityId = z.number().int().positive().describe("Garmin activity ID, from garmin_search_activities.");
 
-export function registerActivityTools({ server, garmin, today }: ToolContext) {
+export function registerActivityTools({ server, garmin, today, includeLocation }: ToolContext) {
   server.registerTool(
     "garmin_search_activities",
     {
@@ -268,7 +268,7 @@ export function registerActivityTools({ server, garmin, today }: ToolContext) {
     {
       title: "Decode activity file",
       description:
-        "Download an activity's original FIT file and decode it: sessions, laps, distanceSplits (per-km splits with pace, average HR and ascent, computed from every record; time while the watch was paused is excluded, walk breaks are not; the last split may be shorter), Garmin's own splits (run/walk, intervals), time in zones (seconds per zone, from zone 0 below zone 1; hrZoneHighBoundary gives the bpm limits used), devices and events. Coordinates are in degrees. FIT cadence is per leg: double it for running steps per minute. Set includeRecords for the timeline as a table (elapsedSeconds, distance m, speed m/s, heartRate, cadence, power, altitude m, lat/lon, temperature), evenly downsampled to maxRecords rows.",
+        "Download an activity's original FIT file and decode it: sessions, laps, distanceSplits (per-km splits with pace, average HR and ascent, computed from every record; time while the watch was paused is excluded, walk breaks are not; the last split may be shorter), Garmin's own splits (run/walk, intervals), time in zones (seconds per zone, from zone 0 below zone 1; hrZoneHighBoundary gives the bpm limits used), devices and events. Coordinates are in degrees, and left out unless the server allows location. FIT cadence is per leg: double it for running steps per minute. Set includeRecords for the timeline as a table (elapsedSeconds, distance m, speed m/s, heartRate, cadence, power, altitude m, lat/lon if allowed, temperature), evenly downsampled to maxRecords rows.",
       inputSchema: z.object({
         activityId,
         includeRecords: z.boolean().default(false).describe("Include the record timeline as a table."),
@@ -297,7 +297,7 @@ export function registerActivityTools({ server, garmin, today }: ToolContext) {
           return error("The activity file has no FIT data (it may have been imported as GPX or TCX).");
         }
         const decoded = files.map(({ name, data }) =>
-          decodeFit(name, data, { includeRecords, maxRecords, splitDistance: splitDistanceMeters }),
+          decodeFit(name, data, { includeRecords, maxRecords, splitDistance: splitDistanceMeters, includeLocation }),
         );
         return jsonResult(decoded.length === 1 ? decoded[0] : decoded);
       }),

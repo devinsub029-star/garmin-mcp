@@ -4,9 +4,11 @@
 interface __BaseEnv_Env {
 	OAUTH_KV: KVNamespace;
 	GARMIN_REGION: "global";
-	TIMEZONE: "Europe/Madrid";
+	TIMEZONE: "UTC";
+	INCLUDE_LOCATION: "false";
 	GARMIN_API_KEY: string;
 	ACCESS_AUD: string;
+	OWNER_EMAIL: string;
 }
 declare namespace Cloudflare {
 	interface GlobalProps {
@@ -19,7 +21,7 @@ type StringifyValues<EnvType extends Record<string, unknown>> = {
 	[Binding in keyof EnvType]: EnvType[Binding] extends string ? EnvType[Binding] : string;
 };
 declare namespace NodeJS {
-	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "GARMIN_REGION" | "TIMEZONE" | "GARMIN_API_KEY" | "ACCESS_AUD">> {}
+	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "GARMIN_REGION" | "TIMEZONE" | "INCLUDE_LOCATION" | "GARMIN_API_KEY" | "ACCESS_AUD" | "OWNER_EMAIL">> {}
 }
 declare module "*.txt" {
 	const value: string;

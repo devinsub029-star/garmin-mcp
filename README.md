@@ -132,6 +132,7 @@ They live in `.env` locally and as Worker secrets in production. They never go t
 |---|---|---|
 | `GARMIN_API_KEY` | The Personal API key of your Garmin Connect account. The server exchanges it for 24-hour tokens. | In [Garmin Connect → Personal API](https://connect.garmin.com/app/settings/personalApiToken), signed in on the web: *Create Key*, accept the terms and pick an expiry (30, 90, 180 days or 1 year). It is shown **only once**. Only one key can be active: creating another requires deleting the current one. |
 | `ACCESS_AUD` | Audience (AUD) tag of the Cloudflare Access application that protects `/authorize`. The Worker only serves the consent page to requests Access authenticated for this application, so nothing else can approve clients. It is not secret, but it is specific to your account. | Zero Trust → Access → Applications → your application → *Overview* (see [Cloudflare Access](#cloudflare-access)). Locally, keep `local-dev`. |
+| `OWNER_EMAIL` | The only email allowed to approve MCP clients. The Worker checks it on top of the Access policy, so a policy that is too broad does not open the server. | Your own address, the same one as in the Access policy. Locally, keep `owner@example.com`. |
 
 ### Variables
 
@@ -140,7 +141,8 @@ Set in `wrangler.jsonc`, under `vars`. They are not secret.
 | Name | Value | Purpose |
 |---|---|---|
 | `GARMIN_REGION` | `global` | `global` uses `personal.connectapi.garmin.com`; `cn` uses the Garmin Connect China endpoint. |
-| `TIMEZONE` | `Europe/Madrid` | IANA time zone used to resolve "today" when a tool gets no date. |
+| `INCLUDE_LOCATION` | `false` | `true` lets GPS coordinates reach the MCP client. Activity start points often reveal the owner's home, so they are removed by default. Place names stay. |
+| `TIMEZONE` | `UTC` | IANA time zone used to resolve "today" when a tool gets no date. |
 
 ### Bindings
 
@@ -181,7 +183,7 @@ pnpm install
 cp .env.example .env
 ```
 
-Fill in `GARMIN_API_KEY` in `.env` (`ACCESS_AUD` stays `local-dev`) and start the server. It runs at `http://localhost:8787/mcp`:
+Fill in `GARMIN_API_KEY` in `.env` (`ACCESS_AUD` and `OWNER_EMAIL` keep their example values) and start the server. It runs at `http://localhost:8787/mcp`:
 
 ```bash
 pnpm dev
@@ -240,9 +242,9 @@ Scripts:
 | MCP URL | `https://garmin-mcp.<your-subdomain>.workers.dev/mcp` (the `workers.dev` subdomain of your account) |
 | Root (`/`) | JSON with the name, version and MCP URL, handy as a health check |
 | KV | `garmin-mcp-oauth-kv`, created by the first deploy and reused by later ones |
-| Secrets | `GARMIN_API_KEY`, `ACCESS_AUD` (type `secret_text`) |
+| Secrets | `GARMIN_API_KEY`, `ACCESS_AUD`, `OWNER_EMAIL` (type `secret_text`) |
 | Access | A self-hosted Access application on `/authorize` that only allows your email |
-| Observability | Workers logs on (dashboard → Workers & Pages → garmin-mcp → Logs) |
+| Observability | Workers logs off; `pnpm wrangler tail garmin-mcp` shows them live |
 | Preview URLs | Off: the production origin is the only OAuth issuer |
 | How it's deployed | By hand from your machine with `pnpm run deploy`. CI only checks. |
 
@@ -254,8 +256,8 @@ Scripts:
    pnpm wrangler login
    ```
 
-2. Create the [Cloudflare Access](#cloudflare-access) application for `/authorize` and put its AUD tag in `.env` as `ACCESS_AUD`, next to `GARMIN_API_KEY`. If you don't know your `workers.dev` subdomain yet, deploy first: until `ACCESS_AUD` matches, `/authorize` answers 403.
-3. Deploy, uploading both secrets at the same time:
+2. Create the [Cloudflare Access](#cloudflare-access) application for `/authorize` and put its AUD tag in `.env` as `ACCESS_AUD`, next to `GARMIN_API_KEY` and your address as `OWNER_EMAIL`. If you don't know your `workers.dev` subdomain yet, deploy first: until `ACCESS_AUD` matches, `/authorize` answers 403.
+3. Deploy, uploading the secrets at the same time:
 
    ```bash
    pnpm wrangler deploy --secrets-file .env
@@ -293,7 +295,7 @@ The client opens `/authorize` in your browser: sign in with the code Access emai
   pnpm wrangler secret put GARMIN_API_KEY
   ```
 
-- **Change who can approve clients:** edit the policy of the Access application (Zero Trust → Access → Applications). Clients already connected keep working until their tokens expire.
+- **Change who can approve clients:** edit the policy of the Access application (Zero Trust → Access → Applications) and the `OWNER_EMAIL` secret. Clients already connected keep working until their tokens expire.
 
 - **Live logs:**
 
