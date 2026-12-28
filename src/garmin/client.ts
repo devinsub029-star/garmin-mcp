@@ -8,6 +8,8 @@
  * so rotating the key invalidates the cache.
  */
 
+import { withoutLocation } from "./location";
+
 const BASE_URLS = {
   global: "https://personal.connectapi.garmin.com",
   cn: "https://personal.connectapi.garmin.cn",
@@ -25,6 +27,8 @@ export interface GarminConfig {
   apiKey: string;
   region: string;
   kv: KVNamespace;
+  /** Keep GPS coordinates in JSON responses. Off unless set. */
+  includeLocation?: boolean;
   fetch?: typeof fetch;
 }
 
@@ -51,6 +55,7 @@ export class GarminClient {
   readonly baseUrl: string;
   readonly #apiKey: string;
   readonly #kv: KVNamespace;
+  readonly #includeLocation: boolean;
   readonly #fetch: typeof fetch;
 
   constructor(config: GarminConfig) {
@@ -63,6 +68,7 @@ export class GarminClient {
     this.baseUrl = config.region === "cn" ? BASE_URLS.cn : BASE_URLS.global;
     this.#apiKey = config.apiKey;
     this.#kv = config.kv;
+    this.#includeLocation = config.includeLocation ?? false;
     this.#fetch = config.fetch ?? fetch.bind(globalThis);
   }
 
@@ -71,7 +77,9 @@ export class GarminClient {
     const response = await this.#get(path, query, "application/json");
     if (response.status === 204) return null;
     const text = await response.text();
-    return text ? (JSON.parse(text) as T) : null;
+    if (!text) return null;
+    const data = JSON.parse(text) as T;
+    return this.#includeLocation ? data : withoutLocation(data);
   }
 
   /** GET a binary endpoint, such as an activity file download. */

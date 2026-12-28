@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addDays, dateWindows, daysBetween, isValidDate, today } from "../src/garmin/dates";
+import { withoutLocation } from "../src/garmin/location";
 import { downsample } from "../src/garmin/fit";
 import { MAX_RESULT_CHARS, jsonResult } from "../src/mcp/result";
 import { activityTotals, aggregate, sportOf, summarizeSleep } from "../src/mcp/summaries";
@@ -136,5 +137,21 @@ describe("activityTotals", () => {
       "kayaking",
       "other",
     ]);
+  });
+});
+
+describe("withoutLocation", () => {
+  it("removes coordinates at any depth and keeps everything else", () => {
+    const startTime = new Date("2026-11-01T08:00:00Z");
+    expect(
+      withoutLocation({
+        startTime,
+        flat: 1,
+        locationName: "Paris",
+        startPositionLat: 1,
+        laps: [{ endLongitude: 2, necLat: 3, distance: 4 }],
+        geoPolylineDTO: { points: [{ lat: 1, lon: 2 }] },
+      }),
+    ).toEqual({ startTime, flat: 1, locationName: "Paris", laps: [{ distance: 4 }] });
   });
 });
